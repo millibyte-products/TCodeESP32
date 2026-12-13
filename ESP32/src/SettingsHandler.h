@@ -165,33 +165,39 @@ public:
         return true;
     }
 
-    static void getWifiInfo(char* buf)
+    // Writes the network settings as JSON into buf (bufLen bytes), with the
+    // passwords replaced by a decoy. Leaves buf empty if it does not fit.
+    static void getWifiInfo(char* buf, size_t bufLen)
     {
+        if(!buf || !bufLen)
+            return;
+        buf[0] = {0};
         JsonDocument doc; //100
 
         JsonDocument wifiDoc = m_settingsFactory->getNetworkSettings();
 
         doc.set(wifiDoc);
         const char* wifiPass = doc[WIFI_PASS_SETTING];
-        if(strcmp(wifiPass, WIFI_PASS_DONOTCHANGE_DEFAULT)) {
+        if(!wifiPass || strcmp(wifiPass, WIFI_PASS_DONOTCHANGE_DEFAULT)) {
             doc[WIFI_PASS_SETTING] = DECOY_PASS; // Never set to actual password
         } else {
             doc[WIFI_PASS_SETTING] = WIFI_PASS_DONOTCHANGE_DEFAULT;
         }
         const char* apPass = doc[AP_MODE_PASS];
-        if(strcmp(apPass, AP_MODE_PASS_DEFAULT)) {
+        if(!apPass || strcmp(apPass, AP_MODE_PASS_DEFAULT)) {
             doc[AP_MODE_PASS] = DECOY_PASS; // Never set to actual password
         } else {
             doc[AP_MODE_PASS] = AP_MODE_PASS_DEFAULT;
         }
 
-        String output;
-        serializeJson(doc, output);
-        doc.clear();
+        const size_t needed = measureJson(doc) + 1;
+        if(needed > bufLen) {
+            LogHandler::error(_TAG, "[getWifiInfo] Network info needs %u bytes, buffer is %u", (unsigned)needed, (unsigned)bufLen);
+            return;
+        }
+        serializeJson(doc, buf, bufLen);
         if (LogHandler::getLogLevel() == LogLevel::VERBOSE)
-            Serial.printf("Network Info: %s\n", output.c_str());
-        buf[0] = {0};
-        strcpy(buf, output.c_str());
+            Serial.printf("Network Info: %s\n", buf);
     }
 
     static void getSystemInfo(String &buf)

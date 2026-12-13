@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
-#include <iomanip>
+#include "WebSocketJson.h"
 // #include "LogHandler.h"
 #include "BatteryHandler.h"
 #include "TCodeInterface.h"
@@ -90,75 +90,32 @@ protected:
     bool sendLogTaskRunning = false;
     static const int COMMAND_PADDING = 100;
 
-    size_t compileCommand(char* buf, const char* command, size_t commandLen, const char* message = 0, size_t messageLen = 0) {
-        if(commandLen > MAX_WS_COMMAND || strlen(command) > MAX_WS_COMMAND) 
+    // Writes the JSON envelope for command/message into buf (bufSize bytes,
+    // see WebSocketJson::commandBufferSize). Lengths are upper bounds: text
+    // stops at the first NUL, so callers that count the terminator are fine.
+    // Returns 0 if over the protocol limits or the result does not fit.
+    size_t compileCommand(char* buf, size_t bufSize, const char* command, size_t commandLen, const char* message = 0, size_t messageLen = 0) {
+        const size_t cmdLen = command ? strnlen(command, commandLen) : 0;
+        if(cmdLen > MAX_WS_COMMAND)
         {
-            Serial.printf("[WebSocketBase] compileCommand: ERROR Sending WS commands: %s, \nCommand len (%i) it too long! MAX(%i)\n", command, commandLen, MAX_WS_COMMAND);
+            Serial.printf("[WebSocketBase] compileCommand: ERROR Sending WS commands: %.*s, \nCommand len (%u) it too long! MAX(%i)\n", (int)cmdLen, command, (unsigned)cmdLen, MAX_WS_COMMAND);
             return 0;
         }
-        if(message && (messageLen > MAX_WS_MESSAGE || strlen(message) > MAX_WS_MESSAGE)) 
+        const size_t msgLen = message ? strnlen(message, messageLen) : 0;
+        if(message && msgLen > MAX_WS_MESSAGE)
         {
-            Serial.printf("[WebSocketBase] compileCommand: ERROR Sending WS commands: %s, Message: %s,\nMessage len (%i) it too long! MAX(%i)\n", command, message, messageLen, MAX_WS_MESSAGE);
+            Serial.printf("[WebSocketBase] compileCommand: ERROR Sending WS commands: %.*s,\nMessage len (%u) it too long! MAX(%i)\n", (int)cmdLen, command, (unsigned)msgLen, MAX_WS_MESSAGE);
             return 0;
         }
-        if(LogHandler::getLogLevel() > LogLevel::DEBUG && !isLogCommand(command, commandLen)) 
+        // +1 so the comparison includes the terminator (exact match, not prefix).
+        if(LogHandler::getLogLevel() > LogLevel::DEBUG && !isLogCommand(command, cmdLen + 1))
         {
             if(message)
-                Serial.printf("[WebSocketBase] compileCommand: Sending WS commands: %s, Message: %s\n", command, message);
+                Serial.printf("[WebSocketBase] compileCommand: Sending WS commands: %.*s, Message: %.*s\n", (int)cmdLen, command, (int)msgLen, message);
             else
-                Serial.printf("[WebSocketBase] compileCommand: Sending WS commands: %s\n",command);
+                Serial.printf("[WebSocketBase] compileCommand: Sending WS commands: %.*s\n", (int)cmdLen, command);
         }
-        size_t jsonLen = 0;
-        size_t len = commandLen + messageLen + COMMAND_PADDING;
-        // Serial.printf("WS commands: %s, Message: %s\n", command, message);
-        if(!message) 
-        {
-            char commandEscaped[MAX_WS_COMMAND];
-            escape_json(commandEscaped, command, commandLen);
-            jsonLen = snprintf(buf, len, "{\"command\":\"%s\"}", commandEscaped);
-        } 
-        else if(strpbrk(message, "{") != nullptr) 
-        {
-            jsonLen = snprintf(buf, len, "{\"command\":\"%s\",\"message\":%s}", command, message);
-        }
-        else 
-        {
-            char messageEscaped[MAX_WS_MESSAGE];
-            escape_json(messageEscaped, message, messageLen);
-            jsonLen = snprintf(buf, len, "{\"command\":\"%s\",\"message\":\"%s\"}", command, messageEscaped);
-            // Serial.printf("Sanitized WS commands: %s, Message: %s\n", command, messageEscaped);
-        }
-        return jsonLen;
-    }
-
-    // https://stackoverflow.com/questions/7724448/simple-json-string-escape-for-c
-    size_t escape_json(char* out, const char* s, const size_t& len) {
-        std::ostringstream o;
-        for (auto i = 0; i<len; i++) 
-        {
-            switch (s[i]) {
-            case '"': o << "\\\""; break;
-            case '\\': o << "\\\\"; break;
-            case '\b': o << "\\b"; break;
-            case '\f': o << "\\f"; break;
-            case '\n': o << "\\n"; break;
-            case '\r': o << "\\r"; break;
-            case '\t': o << "\\t"; break;
-            default:
-                if ('\x00' <= s[i] && s[i] <= '\x1f') {
-                    o << "\\u"
-                    << std::hex << std::setw(4) << std::setfill('0') << static_cast<int>(s[i]);
-                } else {
-                    o << s[i];
-                }
-            }
-        }
-        std::string outStr = o.str();
-        size_t newLen = outStr.length();
-        strncpy(out, outStr.c_str(), newLen);
-        //snprintf(out, newLen, "%s", outStr.c_str());
-        out[newLen] = {0};
-        return newLen;
+        return WebSocketJson::compileCommand(buf, bufSize, command, cmdLen, message, msgLen);
     }
 
     void processWebSocketTextMessage(const char* msg) 

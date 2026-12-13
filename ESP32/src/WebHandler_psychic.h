@@ -56,7 +56,7 @@ class WebHandler : public HTTPBase {
             server->on("/wifiSettings", HTTP_GET, [](PsychicRequest *request) 
             {
                 char info[255];
-                SettingsHandler::getWifiInfo(info);
+                SettingsHandler::getWifiInfo(info, sizeof(info));
                 if (strlen(info) == 0) {
                     //PsychicResponse *response = request->beginResponse(504, "application/text", "Error getting wifi settings");
                     return request->reply(504, "application/text", "Error getting wifi settings");

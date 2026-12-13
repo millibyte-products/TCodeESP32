@@ -57,12 +57,12 @@ class WebHandler : public HTTPBase {
 
             server->on("/systemSettings", HTTP_GET, [this](AsyncWebServerRequest *request)
             {
-                sendChunked(request, SYSTEM_SETTINGS_PATH);
+                sendJsonFile(request, SYSTEM_SETTINGS_PATH);
             });
             server->on("/wifiSettings", HTTP_GET, [](AsyncWebServerRequest *request) 
             {
                 char info[700];
-                SettingsHandler::getWifiInfo(info);
+                SettingsHandler::getWifiInfo(info, sizeof(info));
                 if (strlen(info) == 0) {
                     AsyncWebServerResponse *response = request->beginResponse(504, "application/text", "Error getting wifi settings");
                     request->send(response);
@@ -74,8 +74,7 @@ class WebHandler : public HTTPBase {
 
             server->on("/settings", HTTP_GET, [this](AsyncWebServerRequest *request)
             {
-                // request->send(LittleFS, COMMON_SETTINGS_PATH, "application/json");
-                sendChunked(request, COMMON_SETTINGS_PATH);
+                sendJsonFile(request, COMMON_SETTINGS_PATH);
             });
 
             server->on("/pins", HTTP_GET, [this](AsyncWebServerRequest *request) 
@@ -109,20 +108,17 @@ class WebHandler : public HTTPBase {
 
             server->on("/motionProfiles", HTTP_GET, [this](AsyncWebServerRequest *request) 
             {
-                // request->send(LittleFS, MOTION_PROFILE_SETTINGS_PATH, "application/json");
-                sendChunked(request, MOTION_PROFILE_SETTINGS_PATH);
+                sendJsonFile(request, MOTION_PROFILE_SETTINGS_PATH);
             });   
 
             server->on("/channelsProfile", HTTP_GET, [this](AsyncWebServerRequest *request) 
             {
-                // request->send(LittleFS, CHANNELS_SETTINGS_PATH, "application/json");
-                sendChunked(request, CHANNELS_SETTINGS_PATH);
+                sendJsonFile(request, CHANNELS_SETTINGS_PATH);
             });   
 
             server->on("/buttonSettings", HTTP_GET, [this](AsyncWebServerRequest *request) 
             {
-                // request->send(LittleFS, BUTTON_SETTINGS_PATH, "application/json");
-                sendChunked(request, BUTTON_SETTINGS_PATH);
+                sendJsonFile(request, BUTTON_SETTINGS_PATH);
             });  
             
             // server->on("/log", HTTP_GET, [this](AsyncWebServerRequest *request) 
@@ -523,90 +519,39 @@ class WebHandler : public HTTPBase {
             request->send(response);
         }
 
-        void sendChunked(AsyncWebServerRequest *request, const char* filePath, const char* mimeType = "application/json", const bool& isGZip = false) {
-		        LogHandler::debug(_TAG,"[sendChunked] Open file: %s", filePath);
-                File file{LittleFS.open(filePath, FILE_READ)};
-
-                AsyncWebServerResponse *response = request->beginChunkedResponse(
-                    mimeType,
-                    [this, file](
-                        uint8_t* buffer,
-                        const size_t max_len,
-                        const size_t index) mutable -> size_t
-                    {
-		                LogHandler::verbose(_TAG,"[beginChunkedResponse] Enter chunked file: %s", file.name());
-                        size_t length;
-
-                        // Restrict chunk size so we don't run out of RAM
-                        // static const size_t max_chunk{chunkSize};
-                        // if (max_chunk < max_len)
-                        // {
-		                //     LogHandler::debug(_TAG,"Max chunk %u Max len %u for: %s\n", chunkSize, max_len, file.name());
-                        //     length = file.read(buffer, max_chunk);
-                        // }
-                        // else
-                        // {
-		                    // LogHandler::debug(_TAG,"Max len %u exceded max chunk %u for: %s\n", max_len, chunkSize, file.name());
-                            length = file.read(buffer, max_len);
-                        // }
-
-                        if (length == 0)
-                        {
-		                    LogHandler::verbose(_TAG,"[beginChunkedResponse] Close file: %s", file.name());
-                            file.close();
-                        }
-
-                        return length;
-                    });
-
-                // Force download
-                //response->addHeader("Content-Disposition", "attachment; filename=\"userSettings.json\"");
-                if(isGZip)
-                    response->addHeader("Content-Encoding", "gzip");
-                request->send(response);
+        // Sends a settings file with a Content-Length. ESPAsyncWebServer answers
+        // 501 when the file is missing, so check first and send a real 404.
+        void sendJsonFile(AsyncWebServerRequest *request, const char* path) {
+            if (!LittleFS.exists(path)) {
+                LogHandler::error(_TAG, "[sendJsonFile] %s not found", path);
+                request->send(404, "text/plain", "Not found");
+                return;
+            }
+            request->send(LittleFS, path, "application/json");
         }
 
+        // Serves files under /www for anything the routes above don't match.
+        // Passing the path without ".gz" lets ESPAsyncWebServer pick the .gz
+        // variant itself and send it with Content-Length, Content-Encoding,
+        // an ETag and Cache-Control: no-cache. A missing file returns false so
+        // onNotFound can 404.
         bool handleStaticFile(AsyncWebServerRequest *request) {
-            String requestUrl = request->url();
-            LogHandler::debug(_TAG, "[handleStaticFile] requet url: %s", requestUrl);
-            String path = "/www" + requestUrl;
-            LogHandler::debug(_TAG, "[handleStaticFile] static path: %s", path);
-
+            String path = "/www" + request->url();
             if (path.endsWith("/")) path += F("index-min.html");
-            String mimeType;
-            String pathWithGz = path + ".gz";
+            LogHandler::debug(_TAG, "[handleStaticFile] request url: %s, static path: %s", request->url().c_str(), path.c_str());
 
-            if (LittleFS.exists(pathWithGz) || LittleFS.exists(path)) {
-                bool gzipped = false;
-                if (LittleFS.exists(pathWithGz)) {
-                    gzipped = true;
-                    path += ".gz";
-                }
-                // else
-                // {
-                    if(path.endsWith(".html"))
-                    {
-                        mimeType = "text/html";
-                    }
-                    else if(path.endsWith(".js"))
-                    {
-                        mimeType = "text/javascript";
-                    }
-                    else if(path.endsWith(".json"))
-                    {
-                        mimeType = "application/json";
-                    }
-                    else if(path.endsWith(".css"))
-                    {
-                        mimeType = "text/css";
-                    }
-                // }
-                sendChunked(request, path.c_str(), mimeType.c_str(), gzipped);
+            if (!LittleFS.exists(path) && !LittleFS.exists(path + ".gz"))
+                return false;
 
-                return true;
-            }
+            const char* mimeType = "application/octet-stream";
+            if (path.endsWith(".html")) mimeType = "text/html";
+            else if (path.endsWith(".js")) mimeType = "text/javascript";
+            else if (path.endsWith(".json")) mimeType = "application/json";
+            else if (path.endsWith(".css")) mimeType = "text/css";
+            else if (path.endsWith(".ico")) mimeType = "image/x-icon";
 
-            return false;
+            request->send(LittleFS, path, mimeType);
+            return true;
         }
         // void startMDNS(char* hostName, char* friendlyName)
         // {

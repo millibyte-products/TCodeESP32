@@ -26,6 +26,8 @@ SOFTWARE. */
 #include <AsyncWebSocket.h>
 #include <mutex>
 #include <list>
+#include <memory>
+#include <new>
 #include "HTTP/WebSocketBase.h"
 #include "SettingsHandler.h"
 // #include "LogHandler.h"
@@ -53,10 +55,11 @@ public:
         if(m_TCodeQueue == NULL) {
             LogHandler::error(_TAG, "Error creating the tcode queue");
         }
-        if(SettingsFactory::getInstance()->getWebsocketLoggingEnabled())
-            TaskHandler::getInstance()->startWebsocketLogging(this);
+        // Create the send mutex before anything that can call sendCommand.
         m_xMutex = xSemaphoreCreateMutex();
         isInitialized = true;
+        if(SettingsFactory::getInstance()->getWebsocketLoggingEnabled())
+            TaskHandler::getInstance()->startWebsocketLogging(this);
     }
     
     void send(const char* in) override 
@@ -78,18 +81,23 @@ public:
 
     void sendCommand(const char* command, size_t commandLen, const char* message = 0, size_t messageLen = 0) override
     {
-        if(isInitialized && ws.count()) 
-        {
-            xSemaphoreTake(m_xMutex, portMAX_DELAY);
-            m_lastSend = millis();
+        if(!isInitialized || !ws.count())
+            return;
+        // Bounded wait: this is reached from the log callback while LogHandler
+        // holds its own mutex, so blocking here forever would stall every task
+        // that logs. Dropping one websocket message is the lesser evil.
+        if(xSemaphoreTake(m_xMutex, pdMS_TO_TICKS(SEND_LOCK_TIMEOUT_MS)) != pdTRUE)
+            return;
+        m_lastSend = millis();
 
-            char commandJson[commandLen + messageLen + COMMAND_PADDING];
-            size_t len = compileCommand(commandJson, command, commandLen, message, messageLen);
-            if(!len)
-                return;
-            ws.textAll(commandJson, len);
-            xSemaphoreGive(m_xMutex);
-        }
+        // Sized to the actual message (escaping can grow it up to 6x), on the
+        // heap so a long message can't overflow the calling task's stack.
+        const size_t bufSize = WebSocketJson::commandBufferSize(command, commandLen, message, messageLen);
+        std::unique_ptr<char[]> commandJson(new (std::nothrow) char[bufSize]);
+        const size_t len = commandJson ? compileCommand(commandJson.get(), bufSize, command, commandLen, message, messageLen) : 0;
+        if(len)
+            ws.textAll(commandJson.get(), len);
+        xSemaphoreGive(m_xMutex);
     }
 
     // // Did not work last I tried it. Gave up.
@@ -162,6 +170,7 @@ public:
                     {
                         case LogLevel::INFO:
                             level = "info";
+                        break;
                         case LogLevel::DEBUG:
                             level = "debug";
                         break;
@@ -196,6 +205,8 @@ public:
     }
 
 private:
+    // Longest sendCommand waits for another sender before dropping a message.
+    static const uint32_t SEND_LOCK_TIMEOUT_MS = 50;
     bool isInitialized = false;
     // std::mutex command_mtx;
     const char* _TAG = TagHandler::WebsocketsHandler;
