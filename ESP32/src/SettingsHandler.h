@@ -263,6 +263,10 @@ public:
         JsonObject SSR1PCB_V2 = boardTypes.add<JsonObject>();
         SSR1PCB_V2["name"] = "SSR1PCB V2.0";
         SSR1PCB_V2["value"] = (uint8_t)BoardType::SSR1PCB_V2;
+    #elif defined MOTOR_TYPE_SERVO
+        JsonObject SR6PCB = boardTypes.add<JsonObject>();
+        SR6PCB["name"] = "SR6PCB";
+        SR6PCB["value"] = (uint8_t)BoardType::SR6PCB;
     #endif
 #elif CONFIG_IDF_TARGET_ESP32C5
     JsonObject c5Devkit = boardTypes.add<JsonObject>();

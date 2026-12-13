@@ -85,7 +85,8 @@ let BoardType = {
     CRIMZZON: 3,
     ISAAC: 4,
     SSR1PCB: 5,
-    SSR1PCB_V2: 10
+    SSR1PCB_V2: 10,
+    SR6PCB: 11
 };
 let DeviceType = {
     NONE: 0,
@@ -971,6 +972,10 @@ function isSSR2() {
 function isSSR1PCBBoard() {
     return isBoardType(BoardType.SSR1PCB) || isBoardType(BoardType.SSR1PCB_V2);
 }
+// Boards built for one device type: the device type follows the board.
+function isDeviceTypeLockedByBoard() {
+    return isBoardType(BoardType.CRIMZZON) || isBoardType(BoardType.ISAAC) || isBoardType(BoardType.SR6PCB) || isSSR1PCBBoard();
+}
 function isBoardType(boardType) {
     return systemSettings["boardType"] === boardType;
 }
@@ -1087,6 +1092,8 @@ function setSystemInfo() {
         for(let i=1;i<44;i++) {
             validPWMpins.push(i);
         }
+        // GPIO47/48 exist on every S3 module (SR6PCB drives servos on them).
+        validPWMpins.push(47, 48);
         inputOnlypins = [46];
         
         adc1Pins = [1,2,3,4,5,6,7,8,9,10];
@@ -1112,10 +1119,9 @@ function setSystemSettings()
         excludedElement.options[i].selected = systemSettings["log-exclude-tags"].indexOf(excludedElement.options[i].value) >= 0;
     }
     document.getElementById('boardType').value = systemSettings["boardType"];
-    const isSSR1PCB = isSSR1PCBBoard();
     const deviceTypeElement = document.getElementById("deviceType");
 	deviceTypeElement.value = systemSettings["deviceType"];
-    deviceTypeElement.disabled = isBoardType(BoardType.CRIMZZON) || isBoardType(BoardType.ISAAC) || isSSR1PCB;
+    deviceTypeElement.disabled = isDeviceTypeLockedByBoard();
     if(systemSettings["deviceType"] == DeviceType.NONE) {
         deviceTypeElement.classList.add("pulse-yellow");
     } else {
@@ -2179,7 +2185,7 @@ function setBoardType() {
     if(confirm("This will reset the current pinout to default and you will need to restart the device. Continue?")) {
         systemSettings["boardType"] = parseInt(element.value);
         const isSSR1PCB = isSSR1PCBBoard();
-        document.getElementById("deviceType").disabled = isBoardType(BoardType.CRIMZZON) || isBoardType(BoardType.ISAAC) || isSSR1PCB;
+        document.getElementById("deviceType").disabled = isDeviceTypeLockedByBoard();
         document.getElementById("BLDC_Encoder").disabled = isSSR1PCB;
         postBoardType(systemSettings["boardType"]);
     } else {

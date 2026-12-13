@@ -1068,13 +1068,13 @@ public:
         getValue(MOTOR_TYPE_SETTING, motorType);
         if(motorType == MotorType::BLDC)
         {
-            if (boardType == BoardType::CRIMZZON || boardType == BoardType::ISAAC)
+            if (boardType == BoardType::CRIMZZON || boardType == BoardType::ISAAC || boardType == BoardType::SR6PCB)
             {
                 LogHandler::error(m_TAG, "[changeBoardType] Invalid board type for current motor");
                 return false;
             }
         }
-        if(boardType == BoardType::CRIMZZON || boardType == BoardType::ISAAC) 
+        if(boardType == BoardType::CRIMZZON || boardType == BoardType::ISAAC || boardType == BoardType::SR6PCB) 
         {
             setValue(DEVICE_TYPE, DeviceType::SR6);
         } 
@@ -1271,7 +1271,7 @@ private:
         {
             {LOG_LEVEL_SETTING, "Log level", "The loglevel that will output", SettingType::Number, LOG_LEVEL_DEFAULT, RestartRequired::NO, {SettingProfile::System}},
             {LOG_WEBSOCKET_ENABLED, "Log output to websocket", "If enabled, most logs get sent to the websocket.", SettingType::Boolean, LOG_WEBSOCKET_ENABLED_DEFAULT, RestartRequired::NO, { SettingProfile::System }},
-            {DEVICE_TYPE, "Type of device", "The surrent selected device", SettingType::Number, DEVICE_TYPE_DEFAULT, RestartRequired::YES, {SettingProfile::System}},
+            {DEVICE_TYPE, "Type of device", "The surrent selected device", SettingType::Number, DEVICE_TYPE_BUILD_DEFAULT, RestartRequired::YES, {SettingProfile::System}},
             {MOTOR_TYPE_SETTING, "Motor type", "The current motor type", SettingType::Number, MOTOR_TYPE_DEFAULT, RestartRequired::YES, {SettingProfile::System}},
             {BOARD_TYPE_SETTING, "Board type", "The physical board type", SettingType::Number, BOARD_TYPE_DEFAULT, RestartRequired::YES, {SettingProfile::System}},
             {TCODE_VERSION_SETTING, "TCode version", "The version of TCode", SettingType::Number, TCODE_VERSION_DEFAULT, RestartRequired::YES, {SettingProfile::System}},
@@ -1775,6 +1775,23 @@ private:
                 m_pinsFileInfo.initialized = true;
                 syncSSRAndCommonPinsToDisk(pinMap);
                 loadDefaultChannelsForDeviceType();
+                return saveToDisk(m_pinsFileInfo);
+            }
+            break;
+            case BoardType::SR6PCB: {
+                PinMapSR6PCB* pinMap = PinMapSR6PCB::getInstance();
+                pinMap->overideDefaults();
+                m_pinsFileInfo.initialized = true;
+                syncSR6AndCommonPinsToDisk(pinMap);
+                loadDefaultChannelsForDeviceType();
+                // The S3 has 8 LEDC channels: the SR6 defaults use 7 for the six
+                // servos plus twist and keep the 8th for a case fan. SR6PCB has no
+                // fan, so the valve servo gets that 50Hz channel instead. The SR6
+                // defaults above already saved the vibe pins as -1: Vibe1/Vibe3
+                // (GPIO8/18) need a second PWM source (MCPWM) before they can run.
+                setValue(VALVE_SERVO_PIN, pinMap->valve());
+                setValue(VALVE_SERVO_CHANNEL, (int8_t)ESPTimerChannelNum::LOW3_CH7);
+                setValue(CASE_FAN_CHANNEL, (int8_t)ESPTimerChannelNum::NONE);
                 return saveToDisk(m_pinsFileInfo);
             }
             break;

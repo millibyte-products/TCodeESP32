@@ -4,7 +4,10 @@
 #define MAX_PWM_RESOLUTION 14
 #define MAX_TIMERS 4
 #define MAX_CHANNELS (MAX_TIMERS << 1)
-#ifdef S3_ZERO
+// A board-specific env can set its default with -D DEFAULT_BOARD=BoardType::X
+#ifdef DEFAULT_BOARD
+    #define BOARD_TYPE_DEFAULT (uint8_t)DEFAULT_BOARD
+#elif defined(S3_ZERO)
     #define BOARD_TYPE_DEFAULT (uint8_t)BoardType::ZERO
 #else
     #define BOARD_TYPE_DEFAULT (uint8_t)BoardType::N8R8

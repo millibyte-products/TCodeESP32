@@ -250,6 +250,14 @@ public:
         {
             return false;
         }
+        if(boardType == BoardType::SR6PCB)
+        {
+            // SR6PCB feeds the servos through a load switch. Turn it on only after
+            // the servo PWM is attached, so a failed setup leaves the servos unpowered.
+            pinMode(PinMapSR6PCB::VMOTOR_ENABLE_PIN, OUTPUT);
+            digitalWrite(PinMapSR6PCB::VMOTOR_ENABLE_PIN, HIGH);
+            LogHandler::info(m_TAG, "SR6PCB servo supply enabled (GPIO %d)", PinMapSR6PCB::VMOTOR_ENABLE_PIN);
+        }
         LogHandler::debug(m_TAG, "Motor DRAM heaps free %u\n", heap_caps_get_free_size(MALLOC_CAP_8BIT));
 
         LogHandler::debug(m_TAG, "Setup finished");

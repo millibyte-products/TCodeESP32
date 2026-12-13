@@ -26,6 +26,14 @@
     #define DEVICE_TYPE_DEFAULT (uint8_t)DeviceType::NONE
     #define MOTOR_TYPE_DEFAULT (uint8_t)MotorType::BLDC
 #endif
+// Initial value of the deviceType setting. A board-specific env can override it
+// with -D DEFAULT_DEVICE=DeviceType::X; DEVICE_TYPE_DEFAULT stays as is because
+// the device type list sent to the UI uses it for its first entry.
+#ifdef DEFAULT_DEVICE
+    #define DEVICE_TYPE_BUILD_DEFAULT (uint8_t)DEFAULT_DEVICE
+#else
+    #define DEVICE_TYPE_BUILD_DEFAULT DEVICE_TYPE_DEFAULT
+#endif
 #define IP_ADDRESS_LEN IP4ADDR_STRLEN_MAX //16
 #define SSID_DEFAULT "YOUR SSID HERE"
 #define SSID_LEN 32

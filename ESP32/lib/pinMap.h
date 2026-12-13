@@ -767,3 +767,60 @@ class PinMapSSR1PCBV2 : public PinMapSSR {
     protected:
         PinMapSSR1PCBV2(DeviceType deviceType, BoardType boardType) : PinMapSSR(deviceType, boardType) {}
 };
+
+/**
+ * SR6PCB - Millibyte SR6 servo controller on an ESP32-S3 module without PSRAM
+ * (GPIO35-37 are free only because there is no octal PSRAM).
+ *
+ *   Function                          GPIO
+ *   Left / Right servo                38 / 35
+ *   Left upper / Right upper servo    37 / 48
+ *   Pitch left / Pitch right servo    36 / 47
+ *   Twist servo                       14
+ *   Valve servo                       21
+ *   Vibe 1 / Vibe 3                   8 / 18
+ *   Lube button                       13
+ *   I2C SDA / SCL                     2 / 1
+ *   VMOTOR load-switch enable         15   servo supply; must be driven HIGH or the servos get no power
+ *   Rail sense 3V3 / 5V / VBUS / VMOTOR  7 / 6 / 5 / 4   ADC1 through dividers, not read by this firmware yet
+ */
+class PinMapSR6PCB : public PinMapSR6 {
+    public:
+        static constexpr int8_t VMOTOR_ENABLE_PIN = 15;
+        static constexpr int8_t SENSE_3V3_PIN = 7;
+        static constexpr int8_t SENSE_5V_PIN = 6;
+        static constexpr int8_t SENSE_VBUS_PIN = 5;
+        static constexpr int8_t SENSE_VMOTOR_PIN = 4;
+
+        static PinMapSR6PCB* getInstance()
+        {
+            static PinMapSR6PCB instance(DeviceType::SR6, BoardType::SR6PCB);
+            return &instance;
+        }
+        void overideDefaults() override {
+            setI2cSda(2);
+            setI2cScl(1);
+
+            setLeftServo(38);
+            setRightServo(35);
+            setLeftUpperServo(37);
+            setRightUpperServo(48);
+            setPitchLeft(36);
+            setPitchRight(47);
+            setTwist(14);
+            setValve(21);
+            setSqueeze(-1);
+            setVibe0(-1);
+            setVibe1(8);
+            setVibe2(-1);
+            setVibe3(18);
+            setLubeButton(13);
+            setSleeveTemp(-1);
+            setInternalTemp(-1);
+            setCaseFan(-1);
+            setHeater(-1);
+            setTwistFeedBack(-1);
+        }
+    protected:
+        PinMapSR6PCB(DeviceType deviceType, BoardType boardType) : PinMapSR6(deviceType, boardType) {}
+};

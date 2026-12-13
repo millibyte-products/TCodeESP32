@@ -29,6 +29,7 @@ void test_board_type_values_are_stable()
     ASSERT_ENUM(7, BoardType::DEVKIT_C6);
     ASSERT_ENUM(8, BoardType::DEVKIT_E22);
     ASSERT_ENUM(10, BoardType::SSR1PCB_V2);
+    ASSERT_ENUM(11, BoardType::SR6PCB);
 }
 
 // settingConstants.h: DEVICE_TYPE "deviceType"
