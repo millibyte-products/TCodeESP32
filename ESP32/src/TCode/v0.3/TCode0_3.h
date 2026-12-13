@@ -2,7 +2,6 @@
 #pragma once
 
 #include <EEPROM.h>
-#include "ESP32/config.h"
 #include "TCode/v0.3/TCodeAxis0_3.h"
 #include "TCodeBase.h"
 #include "TagHandler.h"
