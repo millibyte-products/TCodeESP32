@@ -1,0 +1,2 @@
+Minimal stand-ins for Arduino / ESP-IDF headers used by the native test env.
+Keep them tiny: declare only what the code under test actually touches.

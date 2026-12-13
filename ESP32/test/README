@@ -1,11 +1,17 @@
+Host-side unit tests (PlatformIO Unity), run on a PC with no ESP32 attached:
 
-This directory is intended for PIO Unit Testing and project tests.
+    pio test -e native
 
-Unit Testing is a software testing method by which individual units of
-source code, sets of one or more MCU program modules together with associated
-control data, usage procedures, and operating procedures, are tested to
-determine whether they are fit for use. Unit testing finds problems early
-in the development cycle.
+Needs a host C++ compiler (gcc or clang). On Windows, run it from WSL or a
+MinGW shell. CI runs the same command (.github/workflows/unit-tests.yml).
 
-More information about PIO Unit Testing:
-- https://docs.platformio.org/page/plus/unit-testing.html
+Layout
+  test/test_<name>/   one test suite per folder, each with its own main()
+  test/stubs/         minimal stand-ins for Arduino / ESP-IDF headers, so
+                      hardware-free code in lib/ and src/ can be compiled here
+
+Only put code under test here if it can be built without the Arduino core.
+When a piece of firmware logic is worth testing but is tangled with hardware
+calls, pull the logic out into a small header first and test that.
+
+More on PIO unit testing: https://docs.platformio.org/page/plus/unit-testing.html

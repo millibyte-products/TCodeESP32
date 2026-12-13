@@ -1,0 +1,23 @@
+name: Unit tests
+
+# Host-side unit tests (ESP32/test, env:native). These need no ESP32 toolchain
+# or hardware, so they run in seconds on every push and pull request.
+on:
+  push:
+  pull_request:
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ESP32
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Run unit tests
+        run: pio test -e native
